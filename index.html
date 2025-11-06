@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>生物实验设计评分系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #f0f7ff;
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        .input-focus {
+            border-color: #4299e1 !important;
+            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2) !important;
+        }
+        .btn-primary {
+            background-color: #4299e1;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover, .btn-primary:active {
+            background-color: #3182ce;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background-color: #38b2ac;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover, .btn-secondary:active {
+            background-color: #319795;
+            transform: translateY(-1px);
+        }
+        .btn-disabled {
+            background-color: #a0aec0;
+            cursor: not-allowed;
+        }
+        .score-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: #e2e8f0;
+            overflow: hidden;
+        }
+        .score-fill {
+            height: 100%;
+            background-color: #4299e1;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .highlight {
+            color: #2b6cb0;
+            font-weight: 500;
+        }
+        .hidden-result {
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s, opacity 0.5s linear;
+        }
+        .show-result {
+            visibility: visible;
+            opacity: 1;
+        }
+        @media (max-width: 1024px) {
+            .btn-primary, .btn-secondary, .border {
+                min-height: 50px;
+                font-size: 16px;
+            }
+            textarea {
+                font-size: 16px !important;
+                min-height: 200px;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+    <div class="container mx-auto max-w-5xl">
+        <!-- 标题区域 -->
+        <div class="text-center mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">
+                <i class="fa fa-leaf text-green-600 mr-2"></i>生物实验设计评分系统
+            </h1>
+            <p class="text-gray-600 mt-1">呼吸作用实验设计专用评分工具</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 左侧输入区域 -->
+            <div class="card p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-gray-800">实验设计步骤输入</h2>
+                    <span id="status-indicator" class="text-xs px-2 py-1 rounded-full bg-yellow-100 text-yellow-800 hidden">
+                        输入中
+                    </span>
+                </div>
+                
+                <div class="mb-4">
+                    <textarea 
+                        id="experiment-input" 
+                        class="w-full h-64 p-4 border-2 border-gray-200 rounded-lg focus:outline-none transition-all"
+                        placeholder="请输入实验设计步骤"></textarea>
+                </div>
+                
+                <div class="flex gap-3 mb-2">
+                    <button id="complete-btn" class="btn-secondary flex-1 py-2.5 px-4 rounded-lg text-white font-medium flex items-center justify-center">
+                        <i class="fa fa-check-circle mr-2"></i>完成输入
+                    </button>
+                    <button id="reset-btn" class="border border-gray-300 flex-1 py-2.5 px-4 rounded-lg text-gray-700 font-medium flex items-center justify-center">
+                        <i class="fa fa-refresh mr-2"></i>重新输入
+                    </button>
+                </div>
+                
+                <button id="score-btn" class="btn-primary w-full py-2.5 px-4 rounded-lg text-white font-medium flex items-center justify-center btn-disabled" disabled>
+                    <i class="fa fa-star mr-2"></i>提交评分
+                </button>
+            </div>
+            
+            <!-- 右侧结果区域 -->
+            <div class="card p-5">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4">评分结果</h2>
+                
+                <!-- 总分显示 -->
+                <div id="total-score-container" class="mb-6 text-center hidden-result">
+                    <div class="inline-block px-6 py-3 bg-blue-50 rounded-full border border-blue-100 mb-2">
+                        <span class="text-3xl font-bold text-blue-700" id="total-score">0</span>
+                        <span class="text-gray-600">/ 100分</span>
+                    </div>
+                    <p class="text-gray-600" id="score-level">未评分</p>
+                </div>
+                
+                <!-- 各维度得分详情 -->
+                <div id="score-details" class="space-y-4 mb-6 hidden-result">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">1. 分步骤书写（5分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="step">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="step" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">2. 分组是否正确（5分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="group">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="group" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 第一组（有氧组）：20分 -->
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">3. 第一组（有氧组）注射器配置（20分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="group1">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="group1" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 第二组（无氧组）：15分 -->
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">4. 第二组（无氧组）注射器配置（15分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="group2">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="group2" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 第三组（空白对照组）：20分 -->
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">5. 第三组（空白对照组）注射器配置（20分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="group3">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="group3" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">6. 装置连接操作（5分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="connect">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="connect" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">7. 打开阀门操作（10分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="valve">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="valve" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">8. 检测产物操作（15分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="detect">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="detect" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm text-gray-700">9. 等量等描述（5分）</span>
+                            <span class="text-sm font-medium text-blue-700" data-dim="equal">0分</span>
+                        </div>
+                        <div class="score-bar">
+                            <div class="score-fill" data-dim="equal" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 反馈建议 -->
+                <div id="feedback-container" class="hidden-result">
+                    <h3 class="text-base font-medium text-gray-800 mb-2 flex items-center">
+                        <i class="fa fa-comment-o text-blue-500 mr-2"></i>个性化建议
+                    </h3>
+                    <div id="feedback" class="bg-gray-50 p-4 rounded-lg text-sm text-gray-700 min-h-[120px] leading-relaxed">
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer class="text-center text-gray-500 text-xs mt-8 py-4 border-t border-gray-200">
+            <p>高中生物实验教学专用 | 适配电脑/平板设备</p>
+        </footer>
+    </div>
+
+    <script>
+        // DOM元素
+        const experimentInput = document.getElementById('experiment-input');
+        const completeBtn = document.getElementById('complete-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const scoreBtn = document.getElementById('score-btn');
+        const totalScoreEl = document.getElementById('total-score');
+        const scoreLevelEl = document.getElementById('score-level');
+        const feedbackEl = document.getElementById('feedback');
+        const statusIndicator = document.getElementById('status-indicator');
+        const totalScoreContainer = document.getElementById('total-score-container');
+        const scoreDetails = document.getElementById('score-details');
+        const feedbackContainer = document.getElementById('feedback-container');
+        
+        // 状态变量
+        let isCompleted = false;
+
+        // 核心评分逻辑：三组独立评分，关键词不重复加分
+        function analyzeText(text) {
+            // 预处理文本（统一小写，便于匹配）
+            const lowerText = text.toLowerCase();
+            
+            // 定义三组关键词配置
+            const groupConfigs = [
+                {
+                    id: 'group1',
+                    name: '第一组（有氧组）',
+                    max: 20,
+                    keywords: [
+                        { name: '溴麝香草酚蓝', regex: /溴麝香草酚蓝|btb溶液/i },
+                        { name: '酸性重铬酸钾', regex: /酸性重铬酸钾/i },
+                        { name: '茭白块', regex: /茭白块|新鲜茭白/i },
+                        { name: '过氧化氢和二氧化锰', regex: /过氧化氢.*二氧化锰|二氧化锰.*过氧化氢/i }
+                    ],
+                    groupMarker: /有氧组|通入氧气组/i // 有氧组标识
+                },
+                {
+                    id: 'group2',
+                    name: '第二组（无氧组）',
+                    max: 15,
+                    keywords: [
+                        { name: '溴麝香草酚蓝', regex: /溴麝香草酚蓝|btb溶液/i },
+                        { name: '酸性重铬酸钾', regex: /酸性重铬酸钾/i },
+                        { name: '茭白块', regex: /茭白块|新鲜茭白/i }
+                    ],
+                    groupMarker: /无氧组|无氧气组/i // 无氧组标识
+                },
+                {
+                    id: 'group3',
+                    name: '第三组（空白对照组）',
+                    max: 20,
+                    keywords: [
+                        { name: '溴麝香草酚蓝', regex: /溴麝香草酚蓝|btb溶液/i },
+                        { name: '酸性重铬酸钾', regex: /酸性重铬酸钾/i },
+                        { name: '煮熟茭白块', regex: /煮熟茭白块|水浴锅处理的茭白块/i },
+                        { name: '过氧化氢和二氧化锰', regex: /过氧化氢.*二氧化锰|二氧化锰.*过氧化氢/i }
+                    ],
+                    groupMarker: /空白对照组|对照组/i // 空白对照组标识
+                }
+            ];
+            
+            // 分析每组得分（独立匹配，不重复加分）
+            const groupScores = groupConfigs.map(config => {
+                // 先判断是否提及该组
+                const hasGroup = config.groupMarker.test(text);
+                if (!hasGroup) {
+                    return {
+                        id: config.id,
+                        name: config.name,
+                        score: 0,
+                        details: `未提及${config.name}（0分）`,
+                        max: config.max
+                    };
+                }
+                
+                // 独立匹配该组的关键词（每个关键词仅加一次分）
+                let score = 0;
+                const details = [];
+                
+                config.keywords.forEach(keyword => {
+                    if (keyword.regex.test(text)) {
+                        score += 5;
+                        details.push(`含${keyword.name}（+5分）`);
+                    } else {
+                        details.push(`缺少${keyword.name}（0分）`);
+                    }
+                });
+                
+                return {
+                    id: config.id,
+                    name: config.name,
+                    score,
+                    details: details.join("；"),
+                    max: config.max
+                };
+            });
+            
+            // 其他维度评分
+            const stepScore = /(1\.|2\.|3\.|一、|二、|三、|第一步|②|③)/i.test(text) ? 5 : 0;
+            const groupCountScore = /(3组|三组)/i.test(text) ? 5 : 0;
+            const connectScore = /(四通阀.*注射器|注射器.*四通阀)/i.test(text) ? 5 : 0;
+            
+            // 打开阀门操作（有氧组和空白对照组）
+            let valveScore = 0;
+            const valveDetails = [];
+            if (/有氧组.*阀门|阀门.*有氧组/i.test(text)) {
+                valveScore += 5;
+                valveDetails.push("打开有氧组阀门（+5分）");
+            } else {
+                valveDetails.push("未打开有氧组阀门（0分）");
+            }
+            if (/对照组.*阀门|阀门.*对照组/i.test(text)) {
+                valveScore += 5;
+                valveDetails.push("打开空白对照组阀门（+5分）");
+            } else {
+                valveDetails.push("未打开空白对照组阀门（0分）");
+            }
+            
+            // 检测产物操作
+            let detectScore = 0;
+            const detectDetails = [];
+            if (/茭白块.*酸性重铬酸钾.*检测|检测.*酒精/i.test(text)) {
+                detectScore += 5;
+                detectDetails.push("检测酒精（+5分）");
+            } else {
+                detectDetails.push("未检测酒精（0分）");
+            }
+            if (/茭白块.*溴麝香草酚蓝.*检测|检测.*二氧化碳/i.test(text)) {
+                detectScore += 5;
+                detectDetails.push("检测二氧化碳（+5分）");
+            } else {
+                detectDetails.push("未检测二氧化碳（0分）");
+            }
+            if (/观察.*结果|记录.*现象/i.test(text)) {
+                detectScore += 5;
+                detectDetails.push("观察实验现象（+5分）");
+            } else {
+                detectDetails.push("未观察实验结果（0分）");
+            }
+            
+            // 等量描述
+            const equalScore = /(等量|适量|相同量)/i.test(text) ? 5 : 0;
+            
+            // 整合所有评分结果
+            return [
+                {
+                    id: 'step',
+                    name: '分步骤书写',
+                    score: stepScore,
+                    details: stepScore ? "使用分点描述（+5分）" : "未使用分点描述（0分）",
+                    max: 5
+                },
+                {
+                    id: 'group',
+                    name: '分组是否正确',
+                    score: groupCountScore,
+                    details: groupCountScore ? "明确3组分组（+5分）" : "未明确3组分组（0分）",
+                    max: 5
+                },
+                ...groupScores,
+                {
+                    id: 'connect',
+                    name: '装置连接操作',
+                    score: connectScore,
+                    details: connectScore ? "描述四通阀与注射器连接（+5分）" : "未描述装置连接（0分）",
+                    max: 5
+                },
+                {
+                    id: 'valve',
+                    name: '打开阀门操作',
+                    score: valveScore,
+                    details: valveDetails.join("；"),
+                    max: 10
+                },
+                {
+                    id: 'detect',
+                    name: '检测产物操作',
+                    score: detectScore,
+                    details: detectDetails.join("；"),
+                    max: 15
+                },
+                {
+                    id: 'equal',
+                    name: '等量等描述',
+                    score: equalScore,
+                    details: equalScore ? "提到等量/适量控制（+5分）" : "未提到控制变量（0分）",
+                    max: 5
+                }
+            ];
+        }
+
+        // 生成个性化反馈
+        function generateFeedback(scores) {
+            const total = scores.reduce((sum, item) => sum + item.score, 0);
+            const feedback = [];
+            const weakItems = scores.filter(item => item.score < item.max * 0.6);
+            
+            // 总体评价
+            if (total >= 90) {
+                feedback.push("🌟 <span class='highlight'>优秀！</span> 你的实验设计完整规范，三组配置和操作环节均符合要求，逻辑严谨。");
+            } else if (total >= 70) {
+                feedback.push("👍 <span class='highlight'>良好。</span> 实验设计基本达标，但部分组的关键词配置或操作描述需要补充。");
+            } else if (total >= 60) {
+                feedback.push("⚠️ <span class='highlight'>合格。</span> 实验设计框架完整，但多组关键词缺失或操作描述不完整，需要重点修正。");
+            } else {
+                feedback.push("❌ <span class='highlight'>需改进。</span> 实验设计未达到基本要求，三组配置和核心操作均存在明显缺失。");
+            }
+            
+            feedback.push(""); // 空行分隔
+            
+            // 各维度详细建议
+            if (weakItems.length > 0) {
+                feedback.push("📌 需要重点改进的方面：");
+                weakItems.forEach(item => {
+                    feedback.push(`- <span class='highlight'>${item.name}</span>：${item.details}`);
+                });
+            } else {
+                feedback.push("📌 各环节表现良好，继续保持！");
+            }
+            
+            feedback.push(""); // 空行分隔
+            
+            // 针对性提示
+            const group1 = scores.find(s => s.id === 'group1');
+            const group2 = scores.find(s => s.id === 'group2');
+            const group3 = scores.find(s => s.id === 'group3');
+            
+            if (group1.score < 20) {
+                feedback.push("💡 提示：有氧组需包含溴麝香草酚蓝、酸性重铬酸钾、茭白块、过氧化氢和二氧化锰四个关键词，各得5分。");
+            }
+            if (group2.score < 15) {
+                feedback.push("💡 提示：无氧组需包含溴麝香草酚蓝、酸性重铬酸钾、茭白块三个关键词，各得5分。");
+            }
+            if (group3.score < 20) {
+                feedback.push("💡 提示：空白对照组需包含溴麝香草酚蓝、酸性重铬酸钾、煮熟茭白块、过氧化氢和二氧化锰四个关键词，各得5分。");
+            }
+            if (scores.find(s => s.id === 'equal').score === 0) {
+                feedback.push("💡 提示：需添加“等量”“适量”等控制变量描述，确保实验的科学性。");
+            }
+            
+            return feedback.join("<br>");
+        }
+
+        // 完成输入处理
+        function handleComplete() {
+            const input = experimentInput.value.trim();
+            if (!input) {
+                alert('请输入实验设计内容后再确认完成');
+                return;
+            }
+            
+            isCompleted = true;
+            experimentInput.disabled = true;
+            experimentInput.classList.add('bg-gray-50');
+            completeBtn.disabled = true;
+            scoreBtn.disabled = false;
+            scoreBtn.classList.remove('btn-disabled');
+            statusIndicator.textContent = '已完成';
+            statusIndicator.classList.remove('bg-yellow-100', 'text-yellow-800');
+            statusIndicator.classList.add('bg-green-100', 'text-green-800');
+        }
+
+        // 重置输入处理
+        function handleReset() {
+            experimentInput.value = '';
+            experimentInput.disabled = false;
+            experimentInput.classList.remove('bg-gray-50');
+            isCompleted = false;
+            completeBtn.disabled = false;
+            scoreBtn.disabled = true;
+            scoreBtn.classList.add('btn-disabled');
+            statusIndicator.textContent = '输入中';
+            statusIndicator.classList.remove('bg-green-100', 'text-green-800');
+            statusIndicator.classList.add('bg-yellow-100', 'text-yellow-800');
+            
+            // 重置评分结果（隐藏）
+            totalScoreContainer.classList.remove('show-result');
+            scoreDetails.classList.remove('show-result');
+            feedbackContainer.classList.remove('show-result');
+            
+            // 重置评分数据
+            document.querySelectorAll('[data-dim]').forEach(el => {
+                if (el.tagName === 'SPAN') el.textContent = '0分';
+                else el.style.width = '0%';
+            });
+            totalScoreEl.textContent = '0';
+            scoreLevelEl.textContent = '未评分';
+            scoreLevelEl.className = 'text-gray-600';
+            feedbackEl.innerHTML = '';
+        }
+
+        // 评分处理
+        function handleScore() {
+            if (!isCompleted) return;
+            
+            const text = experimentInput.value.trim();
+            const scores = analyzeText(text);
+            
+            // 显示评分结果区域
+            totalScoreContainer.classList.add('show-result');
+            scoreDetails.classList.add('show-result');
+            feedbackContainer.classList.add('show-result');
+            
+            // 更新各维度得分
+            scores.forEach(item => {
+                const scoreEl = document.querySelector(`[data-dim="${item.id}"]`);
+                const barEl = document.querySelector(`.score-fill[data-dim="${item.id}"]`);
+                
+                scoreEl.textContent = `${item.score}分`;
+                barEl.style.width = `${(item.score / item.max) * 100}%`;
+            });
+            
+            // 计算总分和评级
+            const totalScore = scores.reduce((sum, item) => sum + item.score, 0);
+            totalScoreEl.textContent = totalScore;
+            
+            // 设置评级
+            if (totalScore >= 90) {
+                scoreLevelEl.textContent = "优秀";
+                scoreLevelEl.className = "text-green-600 font-medium";
+            } else if (totalScore >= 70) {
+                scoreLevelEl.textContent = "良好";
+                scoreLevelEl.className = "text-blue-600 font-medium";
+            } else if (totalScore >= 60) {
+                scoreLevelEl.textContent = "合格";
+                scoreLevelEl.className = "text-yellow-600 font-medium";
+            } else {
+                scoreLevelEl.textContent = "不合格";
+                scoreLevelEl.className = "text-red-600 font-medium";
+            }
+            
+            // 生成反馈
+            feedbackEl.innerHTML = generateFeedback(scores);
+        }
+
+        // 事件监听 - 适配触控和鼠标操作
+        completeBtn.addEventListener('click', handleComplete);
+        completeBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleComplete();
+        });
+        
+        resetBtn.addEventListener('click', handleReset);
+        resetBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleReset();
+        });
+        
+        scoreBtn.addEventListener('click', handleScore);
+        scoreBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleScore();
+        });
+        
+        // 输入框聚焦/失焦状态
+        experimentInput.addEventListener('focus', () => {
+            if (!isCompleted) {
+                experimentInput.classList.add('input-focus');
+                statusIndicator.classList.remove('hidden');
+            }
+        });
+        
+        experimentInput.addEventListener('blur', () => {
+            if (!isCompleted) {
+                experimentInput.classList.remove('input-focus');
+            }
+        });
+        
+        // 快捷键：Ctrl+Enter 完成输入（仅电脑端有效）
+        experimentInput.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !isCompleted) {
+                e.preventDefault();
+                handleComplete();
+            }
+        });
+    </script>
+</body>
+</html>
